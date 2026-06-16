@@ -1,23 +1,16 @@
 package main
 
-/*
-- load csv file
-- keep track of how many answers are correct
-- ask the user questions immediately after
-- the csv file should default to problems.csv but should be customizable via a flag
-	- col1 is question, col2 is answer
-
-
-*/
-
 import (
 	"encoding/csv"
+	"flag"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"time"
 )
 
+// openCsvFile opens a local CSV file and returns its contents as a byte slice.
 func openCsvFile(filename string) ([]byte, error) {
 	f, err := os.Open(filename)
 	if err != nil {
@@ -32,7 +25,12 @@ func openCsvFile(filename string) ([]byte, error) {
 }
 
 func main() {
-	data, err := openCsvFile("short-problems.csv")
+	filename := flag.String("file", "problems.csv", "CSV file containing questions and answers")
+	timer := flag.Int("timer", 3, "Time limit for the quiz in seconds")
+	flag.Parse()
+	println("Using file: %s", *filename, " with a timer of %d seconds", *timer)
+
+	data, err := openCsvFile(*filename)
 	if err != nil {
 		fmt.Println("Error opening file:", err)
 		return
@@ -45,16 +43,29 @@ func main() {
 		return
 	}
 
+	timeout := make(chan bool)
+	go func() {
+		time.Sleep(time.Duration(*timer) * time.Second)
+		timeout <- true
+	}()
+
 	correct := 0
 	for _, record := range records {
-		fmt.Printf("Question: %s\n", record[0])
-		var answer string
-		fmt.Scanln(&answer)
-		if strings.TrimSpace(answer) == strings.TrimSpace(record[1]) {
-			correct++
-		} else {
-			fmt.Printf("Wrong! The correct answer is %s\n", record[1])
+		select {
+		case <-timeout:
+			fmt.Println("Time's up!")
+			fmt.Printf("You got %d out of %d questions correct!\n", correct, len(records))
+			os.Exit(1)
+		default:
+			// continue with the quiz
+			fmt.Printf("Question: %s\n", record[0])
+			var answer string
+			fmt.Scanln(&answer)
+			if strings.TrimSpace(answer) == strings.TrimSpace(record[1]) {
+				correct++
+			} else {
+				fmt.Printf("Wrong! The correct answer is %s\n", record[1])
+			}
 		}
 	}
-	fmt.Printf("You got %d out of %d questions correct!\n", correct, len(records))
 }
