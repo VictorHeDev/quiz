@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math/rand"
 	"os"
 	"strings"
 	"time"
@@ -27,8 +28,9 @@ func openCsvFile(filename string) ([]byte, error) {
 func main() {
 	filename := flag.String("file", "problems.csv", "CSV file containing questions and answers")
 	timer := flag.Int("timer", 3, "Time limit for the quiz in seconds")
+	randomize := flag.Bool("randomize", false, "Randomize the order of questions")
 	flag.Parse()
-	println("Using file: %s", *filename, " with a timer of %d seconds", *timer)
+	println("Using file: %s", *filename, " with a timer of %d seconds", *timer, " and randomize set to ", *randomize)
 
 	data, err := openCsvFile(*filename)
 	if err != nil {
@@ -41,6 +43,14 @@ func main() {
 	if err != nil {
 		fmt.Println("Error reading csv:", err)
 		return
+	}
+
+	if *randomize {
+		// Shuffle the records
+		for i := range records {
+			j := rand.Intn(i + 1)
+			records[i], records[j] = records[j], records[i]
+		}
 	}
 
 	timeout := make(chan bool)
